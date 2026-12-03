@@ -19,17 +19,8 @@ import com.squad67.sistema_web_mvc.model.TipoAviso;
 import com.squad67.sistema_web_mvc.service.AvisoService;
 import com.squad67.sistema_web_mvc.validator.AvisoFormValidator;
 
-/**
- * Camada web: recebe a requisição, chama o service, coloca o resultado no
- * Model e escolhe a página. Não tem SQL nem regra de negócio.
- *
- * Fluxo dos formulários (GET -> POST -> redirect -> GET):
- *   1. GET  /avisos/novo           mostra o formulário vazio
- *   2. POST /avisos                valida e grava; se der certo, REDIRECIONA para o detalhe
- *                                  (assim, apertar F5 não envia o formulário de novo)
- *   3. GET  /avisos/{id}           mostra o aviso e a mensagem de sucesso (flash)
- * Editar e excluir seguem o mesmo ciclo.
- */
+import jakarta.validation.Valid;
+
 @Controller
 @RequestMapping("/avisos")
 public class AvisoController {
@@ -42,38 +33,31 @@ public class AvisoController {
 		this.validator = validator;
 	}
 
-	// O id nunca vem do formulário: vem da URL (evita editar outro aviso por engano).
 	@InitBinder("avisoForm")
 	public void configurarBinder(WebDataBinder binder) {
 		binder.setDisallowedFields("id");
 	}
 
-	// ---------------------------------------------------------------
-	// Listar e ver detalhe
-	// ---------------------------------------------------------------
-
-	// GET /avisos  ou  GET /avisos?tipo=SALA_TROCADA
-	// Um valor de tipo que não existe faz o Spring responder 400 sozinho.
 	@GetMapping
-	public String listar(@RequestParam(name = "tipo", required = false) TipoAviso tipo, Model model) {
-		model.addAttribute("avisos", service.listarVigentes(tipo));
+	public String listar(
+			@RequestParam(name = "tipo", required = false) TipoAviso tipo,
+			@RequestParam(name = "q", required = false) String busca,
+			@RequestParam(name = "ordem", required = false) String ordem,
+			Model model) {
+		model.addAttribute("avisos", service.listarVigentes(tipo, busca, ordem));
 		model.addAttribute("tipos", TipoAviso.values());
 		model.addAttribute("tipoSelecionado", tipo);
+		model.addAttribute("busca", busca);
+		model.addAttribute("ordem", ordem);
 		return "avisos/lista";
 	}
 
-	// GET /avisos/3  (404 se não existir)
 	@GetMapping("/{id}")
 	public String detalhe(@PathVariable("id") Long id, Model model) {
 		model.addAttribute("aviso", service.buscarPorId(id));
 		return "avisos/detalhe";
 	}
 
-	// ---------------------------------------------------------------
-	// Criar
-	// ---------------------------------------------------------------
-
-	// GET /avisos/novo
 	@GetMapping("/novo")
 	public String novo(Model model) {
 		model.addAttribute("avisoForm", new AvisoForm());
@@ -81,9 +65,8 @@ public class AvisoController {
 		return "avisos/form";
 	}
 
-	// POST /avisos
 	@PostMapping
-	public String criar(@ModelAttribute("avisoForm") AvisoForm form, BindingResult resultado,
+	public String criar(@Valid @ModelAttribute("avisoForm") AvisoForm form, BindingResult resultado,
 			Model model, RedirectAttributes flash) {
 		validator.validate(form, resultado);
 		if (!resultado.hasErrors()) {
@@ -99,11 +82,6 @@ public class AvisoController {
 		return "avisos/form";
 	}
 
-	// ---------------------------------------------------------------
-	// Editar
-	// ---------------------------------------------------------------
-
-	// GET /avisos/3/editar
 	@GetMapping("/{id}/editar")
 	public String editar(@PathVariable("id") Long id, Model model) {
 		model.addAttribute("avisoForm", service.buscarFormPorId(id));
@@ -111,9 +89,8 @@ public class AvisoController {
 		return "avisos/form";
 	}
 
-	// POST /avisos/3/editar
 	@PostMapping("/{id}/editar")
-	public String atualizar(@PathVariable("id") Long id, @ModelAttribute("avisoForm") AvisoForm form,
+	public String atualizar(@PathVariable("id") Long id, @Valid @ModelAttribute("avisoForm") AvisoForm form,
 			BindingResult resultado, Model model, RedirectAttributes flash) {
 		form.setId(id);
 		validator.validate(form, resultado);
@@ -130,11 +107,6 @@ public class AvisoController {
 		return "avisos/form";
 	}
 
-	// ---------------------------------------------------------------
-	// Excluir (só por POST; a confirmação é feita na tela, antes de enviar)
-	// ---------------------------------------------------------------
-
-	// POST /avisos/3/excluir
 	@PostMapping("/{id}/excluir")
 	public String excluir(@PathVariable("id") Long id, RedirectAttributes flash) {
 		service.excluir(id);
@@ -142,9 +114,6 @@ public class AvisoController {
 		return "redirect:/avisos";
 	}
 
-	// ---------------------------------------------------------------
-
-	/** Listas usadas pelos selects do formulário. */
 	private void carregarOpcoes(Model model) {
 		model.addAttribute("tipos", TipoAviso.values());
 		model.addAttribute("campi", service.listarCampi());

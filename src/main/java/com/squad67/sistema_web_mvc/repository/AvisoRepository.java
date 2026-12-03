@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,13 +19,6 @@ import com.squad67.sistema_web_mvc.model.Aviso;
 import com.squad67.sistema_web_mvc.model.AvisoForm;
 import com.squad67.sistema_web_mvc.model.TipoAviso;
 
-/**
- * Acesso ao banco para avisos. Só faz SQL: nenhuma regra de negócio aqui.
- *
- * Todo valor que vem de fora entra pelo placeholder "?" (nunca concatenado
- * no texto do SQL), o que impede SQL injection. As únicas partes concatenadas
- * são trechos fixos escritos neste arquivo.
- */
 @Repository
 public class AvisoRepository {
 
@@ -42,7 +36,6 @@ public class AvisoRepository {
 			  LEFT JOIN espaco e ON e.id = a.espaco_id
 			""";
 
-	/** Aviso ativo e que ainda não expirou. */
 	private static final String VIGENTE =
 			" WHERE a.ativo = TRUE AND (a.expira_em IS NULL OR a.expira_em > CURRENT_TIMESTAMP)";
 
@@ -67,25 +60,38 @@ public class AvisoRepository {
 		this.jdbc = jdbc;
 	}
 
-	/**
-	 * Avisos vigentes, do mais novo para o mais antigo.
-	 *
-	 * @param tipo filtra por tipo; null traz todos os tipos
-	 */
-	public List<Aviso> listarVigentes(TipoAviso tipo) {
-		if (tipo == null) {
-			return jdbc.query(SELECT_AVISO + VIGENTE + MAIS_RECENTES_PRIMEIRO, MAPEADOR);
+	public List<Aviso> listarVigentes(TipoAviso tipo, String busca, String ordem) {
+		StringBuilder sql = new StringBuilder(SELECT_AVISO).append(VIGENTE);
+		List<Object> params = new ArrayList<>();
+
+		if (tipo != null) {
+			sql.append(" AND a.tipo = ?");
+			params.add(tipo.name());
 		}
-		return jdbc.query(
-				SELECT_AVISO + VIGENTE + " AND a.tipo = ?" + MAIS_RECENTES_PRIMEIRO,
-				MAPEADOR,
-				tipo.name());
+
+		if (busca != null && !busca.isBlank()) {
+			String termo = "%" + busca.trim().toLowerCase() + "%";
+			sql.append(" AND (LOWER(a.titulo) LIKE ? OR LOWER(COALESCE(a.descricao, '')) LIKE ?)");
+			params.add(termo);
+			params.add(termo);
+		}
+
+		sql.append(resolverOrdenacao(ordem));
+		return jdbc.query(sql.toString(), MAPEADOR, params.toArray());
 	}
 
-	/**
-	 * Um aviso pelo id (mesmo que já tenha expirado). Avisos desativados
-	 * (ativo = FALSE) não aparecem.
-	 */
+	private String resolverOrdenacao(String ordem) {
+		if (ordem == null) {
+			return MAIS_RECENTES_PRIMEIRO;
+		}
+		return switch (ordem) {
+			case "titulo_asc" -> " ORDER BY LOWER(a.titulo) ASC, a.id DESC";
+			case "titulo_desc" -> " ORDER BY LOWER(a.titulo) DESC, a.id DESC";
+			case "expira_asc" -> " ORDER BY a.expira_em ASC NULLS LAST, a.id DESC";
+			default -> MAIS_RECENTES_PRIMEIRO;
+		};
+	}
+
 	public Optional<Aviso> buscarPorId(Long id) {
 		List<Aviso> encontrados = jdbc.query(
 				SELECT_AVISO + " WHERE a.id = ? AND a.ativo = TRUE",
@@ -93,10 +99,6 @@ public class AvisoRepository {
 				id);
 		return encontrados.stream().findFirst();
 	}
-
-	// ---------------------------------------------------------------
-	// Criar, editar e excluir
-	// ---------------------------------------------------------------
 
 	private static final String INSERIR = """
 			INSERT INTO aviso (campus_id, turma_id, autor_id, espaco_id, tipo, titulo, descricao, expira_em)
@@ -124,7 +126,6 @@ public class AvisoRepository {
 		return form;
 	};
 
-	/** Os dados de um aviso do jeito que o formulário de edição precisa (ids dos selects). */
 	public Optional<AvisoForm> buscarFormPorId(Long id) {
 		List<AvisoForm> encontrados = jdbc.query("""
 				SELECT id, campus_id, turma_id, autor_id, espaco_id, tipo, titulo, descricao, expira_em
@@ -134,7 +135,6 @@ public class AvisoRepository {
 		return encontrados.stream().findFirst();
 	}
 
-	/** Insere o aviso e devolve o id gerado pelo banco. */
 	public Long inserir(AvisoForm form) {
 		KeyHolder chave = new GeneratedKeyHolder();
 		jdbc.update(conexao -> {
@@ -145,7 +145,6 @@ public class AvisoRepository {
 		return chave.getKey().longValue();
 	}
 
-	/** Atualiza o aviso. Devolve quantas linhas mudaram (0 = aviso não existe). */
 	public int atualizar(Long id, AvisoForm form) {
 		return jdbc.update(conexao -> {
 			PreparedStatement ps = conexao.prepareStatement(ATUALIZAR);
@@ -155,15 +154,10 @@ public class AvisoRepository {
 		});
 	}
 
-	/**
-	 * Apaga o aviso. As confirmações e notificações dele são apagadas junto
-	 * (ON DELETE CASCADE no schema.sql). Devolve quantas linhas foram apagadas.
-	 */
 	public int excluir(Long id) {
 		return jdbc.update("DELETE FROM aviso WHERE id = ?", id);
 	}
 
-	/** Preenche os 8 primeiros "?" (os campos do formulário), na ordem do INSERT/UPDATE. */
 	private static void preencherCampos(PreparedStatement ps, AvisoForm form) throws SQLException {
 		ps.setLong(1, form.getCampusId());
 		ps.setObject(2, form.getTurmaId(), Types.BIGINT);

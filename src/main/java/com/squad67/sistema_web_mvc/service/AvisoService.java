@@ -1,5 +1,6 @@
 package com.squad67.sistema_web_mvc.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -13,10 +14,6 @@ import com.squad67.sistema_web_mvc.model.TipoAviso;
 import com.squad67.sistema_web_mvc.repository.AvisoRepository;
 import com.squad67.sistema_web_mvc.repository.ReferenciaRepository;
 
-/**
- * Regras da aplicação para avisos. Não sabe nada de HTTP nem de SQL:
- * usa os repositories para ler e gravar e entrega objetos prontos ao controller.
- */
 @Service
 public class AvisoService {
 
@@ -28,36 +25,23 @@ public class AvisoService {
 		this.referencias = referencias;
 	}
 
-	// ---------------------------------------------------------------
-	// Consultas
-	// ---------------------------------------------------------------
-
-	/** Avisos que ainda estão valendo; tipo null traz todos. */
-	public List<Aviso> listarVigentes(TipoAviso tipo) {
-		return repository.listarVigentes(tipo);
+	public List<Aviso> listarVigentes(TipoAviso tipo, String busca, String ordem) {
+		return repository.listarVigentes(tipo, busca, ordem);
 	}
 
-	/** Detalhe de um aviso; lança 404 se não existir. */
 	public Aviso buscarPorId(Long id) {
 		return repository.buscarPorId(id).orElseThrow(() -> naoEncontrado(id));
 	}
 
-	/** Dados para preencher o formulário de edição; lança 404 se não existir. */
 	public AvisoForm buscarFormPorId(Long id) {
 		return repository.buscarFormPorId(id).orElseThrow(() -> naoEncontrado(id));
 	}
 
-	// ---------------------------------------------------------------
-	// Criar, editar e excluir
-	// ---------------------------------------------------------------
-
-	/** Cria o aviso e devolve o id gerado. Lança RegraDeNegocioException se os dados forem incoerentes. */
 	public Long criar(AvisoForm form) {
 		prepararEValidar(form);
 		return repository.inserir(form);
 	}
 
-	/** Atualiza o aviso. Lança 404 se ele não existir. */
 	public void atualizar(Long id, AvisoForm form) {
 		prepararEValidar(form);
 		if (repository.atualizar(id, form) == 0) {
@@ -65,16 +49,11 @@ public class AvisoService {
 		}
 	}
 
-	/** Exclui o aviso (e suas confirmações e notificações). Lança 404 se ele não existir. */
 	public void excluir(Long id) {
 		if (repository.excluir(id) == 0) {
 			throw naoEncontrado(id);
 		}
 	}
-
-	// ---------------------------------------------------------------
-	// Listas para os selects do formulário
-	// ---------------------------------------------------------------
 
 	public List<Opcao> listarCampi() {
 		return referencias.listarCampi();
@@ -92,15 +71,16 @@ public class AvisoService {
 		return referencias.listarAutores();
 	}
 
-	// ---------------------------------------------------------------
-	// Detalhes internos
-	// ---------------------------------------------------------------
-
-	/** Limpa os textos e confere as regras que dependem do banco. */
 	private void prepararEValidar(AvisoForm form) {
-		form.setTitulo(form.getTitulo().trim());
+		String tituloLimpo = form.getTitulo() == null ? "" : form.getTitulo().trim();
+		form.setTitulo(tituloLimpo);
+
 		String descricao = form.getDescricao();
 		form.setDescricao(descricao == null || descricao.isBlank() ? null : descricao.trim());
+
+		if (form.getExpiraEm() != null && !form.getExpiraEm().isAfter(LocalDateTime.now())) {
+			throw new RegraDeNegocioException("expiraEm", "A data de expiração deve ser futura.");
+		}
 
 		if (!referencias.existeCampus(form.getCampusId())) {
 			throw new RegraDeNegocioException("campusId", "Esse campus não existe.");
