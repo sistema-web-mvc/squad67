@@ -1,54 +1,72 @@
-IF Agora
-Aplicativo que mostra, em tempo real, o que está acontecendo no campus do IFTM: aula cancelada, sala trocada, fila do refeitório, elevador quebrado e mais.
+# IF Agora
 
-Projeto desenvolvido no workshop de apps para o ambiente do IFTM.
+Sistema web de **avisos em tempo real do campus**, feito pela equipe **Squad 67** no IFTM.
+Aula cancelada, sala trocada, atraso e comunicados chegam num só lugar, em vez de se perderem em grupos de WhatsApp.
 
-Equipe: Squad 67
-O problema
-Qual é o problema?
-Os alunos do IFTM não sabem, na hora, o que está acontecendo no campus: aula cancelada, sala trocada, fila do refeitório, elevador quebrado ou ônibus atrasado.
+> Projeto acadêmico. Não é um canal oficial do instituto. Dados de exemplo fictícios.
 
-Quem sofre com isso?
-Estudantes de todos os cursos do IFTM, principalmente:
+**Link online:** `COLE-AQUI-O-LINK-DA-IMPLANTACAO`
 
-os que dependem de ônibus;
-os que têm pouco intervalo entre as aulas;
-os estudantes com deficiência, que são mais prejudicados quando um elevador ou uma rampa está fora de uso.
-Também atrapalha professores e servidores, que precisam avisar mudanças a muita gente.
+## O que o sistema faz
 
-Como se resolve hoje?
-Grupos de WhatsApp das turmas
-Recados de colegas
-Cartazes no mural
-E-mail institucional
-"Descobrir na hora" ao chegar na sala
-As informações ficam espalhadas, chegam atrasadas e se perdem no meio das conversas.
+- Lista os avisos que ainda estão valendo, com **busca** por palavra, **filtro** por tipo e **ordenação**.
+- **Cria, edita e exclui** avisos (exclusão com confirmação).
+- **Valida** o formulário no servidor (campos obrigatórios, tamanhos, datas) e mostra o erro junto do campo.
+- Regra de negócio: não permite dois avisos vigentes com o mesmo título para o mesmo campus e turma.
+- Páginas de erro amigáveis (404, 400, 500).
+- Layout responsivo (Bootstrap), com foco em acessibilidade: link "pular para o conteúdo", rótulos nos campos, tema claro/escuro.
 
-Por que um app resolve?
-O celular está sempre com o aluno e permite notificação na hora, filtrada por curso, turma e campus.
-Junta tudo em um só lugar e mostra o que é de agora, não o histórico de mensagens.
-Os próprios alunos podem relatar o que veem, como a fila do refeitório ou um elevador quebrado.
-Uma tela em 30 segundos
-Na tela principal, o aluno vê no topo um cartão com a próxima aula, a sala e o horário, com um aviso em destaque se algo mudou. Abaixo, cartões rápidos: Aula vaga ou sala trocada, Salas livres agora, Fila do refeitório, Próximo ônibus e Alertas de acessibilidade. Um botão grande + Relatar permite avisar um problema em dois toques. O app tem fonte ajustável e funciona com leitor de tela.
+## Tecnologias
 
-MVP (método MoSCoW adaptado)
-Regra de ouro: os itens M sozinhos devem ser executáveis em 12 semanas.
+Java 21, Spring Boot, Spring MVC, Thymeleaf, Spring JDBC (`JdbcTemplate`), Bean Validation, H2, Bootstrap 5, Maven.
 
-Categoria	Funcionalidade	Justificativa
-M	Login e perfil (campus, curso e turma)	Sem saber quem é o aluno, não dá para filtrar os avisos
-M	Publicar aviso (aula cancelada, sala trocada)	É o núcleo do app: a informação precisa entrar para circular
-M	Feed de avisos do dia filtrado por turma	Sem a lista de avisos, o app não tem valor
-M	Notificação push dos avisos	É o diferencial do "agora": o aluno é avisado sem abrir o app
-M	Acessibilidade básica (leitor de tela, contraste e fonte legível)	Custa pouco no início e é difícil de corrigir depois
-S	Relatar problema de acessibilidade (elevador, rampa)	Muito útil, mas depende do núcleo de avisos já estar funcionando
-S	Tela inicial com próxima aula e sala	Melhora muito, mas exige cadastro dos horários
-S	Cardápio e fila do refeitório	Resolve uma dor diária, mas não é vital no início
-S	Confirmação de avisos por outros alunos ("confirmo")	Aumenta a confiança nas informações
-C	Salas livres agora	Legal, mas depende de dados de ocupação das salas
-C	Horário do ônibus e caronas	Útil, mas é um problema separado do núcleo
-C	Modo escuro e fonte ajustável pelo usuário	Conforto extra, não prioritário
-W	Integração com o sistema acadêmico do IFTM	Exige autorização e acesso a dados da instituição
-W	Chat em tempo real entre alunos	Infraestrutura complexa e exige moderação
-W	Mapa interno do campus	Exige levantamento detalhado de cada campus
-W	Versão web e IA avançada	Fora do escopo do trimestre
-Legenda: M = Must Have, S = Should Have, C = Could Have, W = Won't Have.
+## Arquitetura
+
+```
+Navegador -> Controller -> Service -> Repository -> Banco H2
+             (HTTP)        (regras)   (SQL com ?)
+```
+
+| Camada | Pacote | Responsabilidade |
+| --- | --- | --- |
+| Controller | `controller` | Recebe a requisição, chama o service, escolhe a página |
+| Service | `service` | Regras de negócio, 404, duplicidade |
+| Repository | `repository` | Só SQL, sempre com parâmetros `?` |
+| Model | `model` | `Aviso`, `AvisoForm`, enums |
+| Exception | `exception` | Erros de negócio e `GlobalExceptionHandler` |
+
+Modelagem do banco: [docs/MODELAGEM.md](docs/MODELAGEM.md).
+
+## Como executar
+
+Precisa de **JDK 21** (não só JRE) e `JAVA_HOME` configurado.
+
+```powershell
+git clone <URL-DO-REPOSITORIO>
+cd Squad67
+.\mvnw spring-boot:run
+```
+
+Abra <http://localhost:8080/avisos>. Para gerar e rodar o `.jar` e usar variáveis de ambiente, veja [docs/EXECUCAO.md](docs/EXECUCAO.md). Para implantar online, veja [docs/IMPLANTACAO.md](docs/IMPLANTACAO.md).
+
+## Capturas de tela
+
+Coloque os prints reais em `docs/capturas/` com estes nomes:
+
+| Tela | Arquivo |
+| --- | --- |
+| Lista com busca | `docs/capturas/lista.png` |
+| Formulário com erros de validação | `docs/capturas/form-erros.png` |
+| Detalhe do aviso | `docs/capturas/detalhe.png` |
+| Página 404 | `docs/capturas/404.png` |
+
+![Lista de avisos](docs/capturas/lista.png)
+![Formulário com erros](docs/capturas/form-erros.png)
+
+## Equipe
+
+Squad 67: `NOMES DOS INTEGRANTES`
+
+## Versão
+
+`v1.0`: entrega final.
