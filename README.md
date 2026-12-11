@@ -10,7 +10,7 @@ Sistema web feito pela equipe **Squad 67** no IFTM.
 | --- | --- |
 | **Acesse online** | https://squad67.onrender.com |
 | **Versão** | `v1.0` (entrega final) |
-| **Equipe** | `NOMES DOS INTEGRANTES` |
+| **Equipe** | Henrick Bertoldo, Marcelo Moraes, João Victor, Felipe Fonseca |
 
 ![Lista de avisos](docs/capturas/lista.png)
 
